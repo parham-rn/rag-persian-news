@@ -1,128 +1,163 @@
-# پروژه پیاده‌سازی RAG روی مجموعه‌داده اخبار فارسی
+# Persian News RAG: Retrieval-Augmented Generation over Persian News
 
-## ۱. معرفی پروژه
+## 1. Project Overview
 
-هدف این پروژه پیاده‌سازی یک سیستم ساده بازیابی و تولید پاسخ
-(Retrieval-Augmented Generation یا RAG) بر اساس مجموعه‌داده
-اخبار فارسی است.
+The goal of this project is to implement a lightweight Retrieval-Augmented Generation (RAG) system using a Persian news dataset.
 
-در این سیستم، ابتدا اسناد خبری پیش‌پردازش و به قطعه‌های متنی
-(Chunks) تقسیم می‌شوند. سپس با استفاده از روش‌های مختلف
-نمایش متنی و بازیابی، مرتبط‌ترین بخش‌های اخبار برای پرسش
-کاربر پیدا می‌شوند. در مرحله آخر، اطلاعات بازیابی‌شده به
-مدل زبانی داده می‌شوند تا پاسخ مناسبی تولید شود.
+The system follows a standard RAG pipeline. First, news articles are preprocessed and divided into smaller text segments (chunks). Next, different text representation and retrieval methods are applied to identify the most relevant news content for a given user query. Finally, the retrieved evidence is provided to a Large Language Model (LLM) to generate a context-grounded answer.
 
-## ۲. مجموعه‌داده
+The project explores and compares three retrieval strategies: semantic, lexical, and hybrid retrieval.
 
-داده‌های پروژه از مجموعه‌داده Persian News در Kaggle تهیه شده‌اند.
+## 2. Dataset
 
-به دلیل حجم بالای مجموعه‌داده اصلی، برای اجرای سبک‌تر پروژه
-از یک زیرمجموعه از داده‌ها استفاده شده است.
+The data used in this project comes from the [Persian News Dataset](https://www.kaggle.com/datasets/amirzenoozi/persian-news-dataset) available on Kaggle.
 
-فایل پردازش‌شده مورد استفاده در پروژه:
+Since the original dataset is relatively large, a smaller subset was selected to reduce computational requirements and make the implementation more practical.
+
+The processed dataset used by the RAG pipeline is stored at:
 
 `data/processed/news_subset.csv`
 
-فایل اصلی داده‌ها به دلیل حجم زیاد در مخزن GitHub قرار نگرفته است.
-مراحل آماده‌سازی و ساخت زیرمجموعه در نوت‌بوک اول توضیح داده شده‌اند.
+The original dataset is not included in this GitHub repository due to its large size. The data preparation and subset generation procedures are documented in the first notebook.
 
-## ۳. پیش‌پردازش داده‌ها
+## 3. Data Preprocessing
 
-در مرحله اول عملیات زیر انجام شده است:
+The first stage involves preparing the raw news data for the retrieval pipeline. The following operations are performed:
 
-- بارگذاری داده‌های خبری
-- انتخاب زیرمجموعه‌ای از داده‌ها
-- پاک‌سازی متن‌ها و یکسان‌سازی برخی نویسه‌های فارسی
-- حذف فاصله‌های اضافی و محتوای نامناسب
-- ترکیب اطلاعات متنی مرتبط برای ساخت متن نهایی خبر
-- ذخیره داده‌های پردازش‌شده
+- Loading the original news dataset.
+- Selecting a manageable subset of news articles.
+- Cleaning and normalizing Persian text.
+- Standardizing selected Persian characters and removing unnecessary whitespace.
+- Removing unsuitable or incomplete text records.
+- Combining relevant textual fields to construct the final news content.
+- Saving the processed dataset for subsequent stages.
 
-خروجی این مرحله در فایل `news_subset.csv` ذخیره شده است.
+The output of this stage is stored in `news_subset.csv`.
 
-## ۴. پیاده‌سازی سیستم RAG
+## 4. RAG System Implementation
 
-در مرحله دوم، داده‌های خبری به قطعه‌های متنی تقسیم شده‌اند.
-برای جلوگیری از قطع ناگهانی مفهوم متن، از هم‌پوشانی میان
-قطعه‌های متوالی استفاده شده است.
+In the second stage, the processed news articles are divided into smaller text chunks.
 
-سپس سه روش نمایش و بازیابی پیاده‌سازی شده‌اند:
+An overlapping chunking strategy is used to preserve contextual continuity between consecutive segments and reduce the risk of losing relevant information at chunk boundaries.
 
-### ۴.۱. بازیابی معنایی (Semantic Retrieval)
+Three retrieval strategies are implemented.
 
-در این روش از مدل چندزبانه
-`intfloat/multilingual-e5-small`
-برای تبدیل متن‌ها و پرسش‌ها به بردارهای عددی استفاده شده است.
+### 4.1. Semantic Retrieval
 
-بردارها نرمال‌سازی شده و با استفاده از FAISS
-و معیار شباهت ضرب داخلی (Inner Product) جست‌وجو شده‌اند.
+Semantic retrieval uses the multilingual embedding model `intfloat/multilingual-e5-small` to transform news chunks and user queries into dense vector representations.
 
-### ۴.۲. بازیابی واژگانی (Lexical Retrieval)
+The generated embeddings are normalized and indexed using FAISS with the Inner Product similarity metric.
 
-در این روش از TF-IDF برای نمایش اهمیت واژه‌ها و
-ترکیب‌های واژگانی استفاده شده است.
+This approach aims to retrieve semantically related content, even when the query and the relevant document use different words or expressions.
 
-برای کاهش ابعاد بردارها از Truncated SVD استفاده شده
-و سپس بردارهای حاصل در یک شاخص FAISS ذخیره شده‌اند.
+### 4.2. Lexical Retrieval
 
-### ۴.۳. بازیابی ترکیبی (Hybrid Retrieval)
+Lexical retrieval uses TF-IDF (Term Frequency–Inverse Document Frequency) to represent the importance of individual terms and word combinations in the news collection.
 
-در روش ترکیبی، بردارهای معنایی و واژگانی با وزن‌های
-مشخص ترکیب شده‌اند تا از مزایای هر دو روش استفاده شود.
+Truncated SVD is subsequently applied to reduce the dimensionality of the lexical representations.
 
-برای این روش نیز یک شاخص مستقل FAISS ساخته شده است.
+The resulting vectors are stored in a separate FAISS index to support similarity-based retrieval.
 
-## ۵. تولید پاسخ
+### 4.3. Hybrid Retrieval
 
-پس از بازیابی قطعه‌های مرتبط، متن آن‌ها در قالب یک
-Prompt به مدل زبانی داده می‌شود.
+Hybrid retrieval combines semantic and lexical representations using a weighted concatenation strategy.
 
-مدل باید با استفاده از شواهد بازیابی‌شده به سؤال پاسخ دهد
-و از ارائه اطلاعات بدون پشتوانه خودداری کند.
+This approach aims to benefit from both semantic similarity and lexical matching, providing a complementary representation of the news content.
 
-## ۶. ارزیابی سیستم
+A separate FAISS index is constructed for the resulting hybrid embeddings.
 
-در مرحله سوم، سیستم با استفاده از شش سؤال فارسی ارزیابی شده است.
+## 5. Answer Generation
 
-هر سؤال با سه روش Semantic، Lexical و Hybrid اجرا شده
-و در مجموع ۱۸ اجرای بازیابی انجام شده است.
+After retrieving the most relevant chunks, their content is incorporated into a structured prompt and passed to a Large Language Model.
 
-معیارهای ارزیابی عبارت‌اند از:
+The prompt instructs the model to answer the user's question based on the retrieved evidence and avoid introducing unsupported information.
 
-- وجود مدرک مرتبط در میان پنج نتیجه برتر بازیابی (Top-5)
-- قابل قبول بودن پاسخ تولیدشده بر اساس بررسی دستی
+This stage completes the RAG pipeline by connecting information retrieval with context-grounded answer generation.
 
-برای کاهش مصرف منابع و سهمیه مدل زبانی، تولید پاسخ
-در حالت پیش‌فرض با روش Hybrid انجام شده است.
-بنابراین مقایسه هر سه روش از نظر بازیابی انجام شده،
-اما ارزیابی پاسخ‌های تولیدشده به روش Hybrid محدود است.
+## 6. System Evaluation
 
-نتایج و خلاصه ارزیابی در پوشه `evaluation/` و
-`docs/evaluation_report.md` نگهداری می‌شوند.
+The third stage evaluates the implemented retrieval strategies using six manually prepared Persian questions.
 
-## ۷. ساختار پروژه
+Each question is processed using all three retrieval methods:
 
-- `data/raw/`: محل قرارگیری داده‌های خام
-- `data/processed/`: داده‌های پردازش‌شده و زیرمجموعه خبری
-- `evaluation/`: سؤال‌های ارزیابی و نتایج مربوط به آن‌ها
-- `notebooks/`: نوت‌بوک‌های پیاده‌سازی سه مرحله
-- `docs/`: مستندات پروژه و گزارش ارزیابی
+- Semantic Retrieval
+- Lexical Retrieval
+- Hybrid Retrieval
 
-## ۸. محدودیت‌ها
+This results in 18 retrieval runs in total.
 
-- مجموعه‌داده استفاده‌شده زیرمجموعه‌ای از داده‌های اصلی است.
-- تعداد سؤال‌های ارزیابی محدود به شش سؤال است.
-- قضاوت درباره مرتبط بودن شواهد و کیفیت پاسخ‌ها به‌صورت دستی انجام شده است.
-- کیفیت خروجی به مدل Embedding، روش تقسیم متن،
-  کیفیت اسناد و مدل تولید پاسخ وابسته است.
-- در تنظیم پیش‌فرض، پاسخ‌ها فقط با روش Hybrid تولید شده‌اند.
+The evaluation considers two main aspects:
 
-## ۹. مسیرهای توسعه
+- **Evidence Retrieval:** Whether relevant supporting evidence appears among the top five retrieved chunks (Top-5).
+- **Answer Quality:** Whether the generated answer is considered acceptable based on manual inspection.
 
-برای توسعه نسخه‌های بعدی می‌توان موارد زیر را بررسی کرد:
+To reduce computational costs and LLM API consumption, answer generation is performed using the hybrid retrieval strategy by default.
 
-- افزایش تعداد سؤال‌های ارزیابی
-- استفاده از مدل‌های Embedding قوی‌تر برای زبان فارسی
-- آزمایش روش‌های مختلف Chunking
-- استفاده از روش‌های پیشرفته‌تر ترکیب نتایج بازیابی
-- افزودن ارزیابی خودکار کیفیت پاسخ
-- مقایسه مدل‌های زبانی مختلف در مرحله تولید پاسخ
+Consequently, all three retrieval methods are compared at the retrieval level, while the generated-answer evaluation focuses on the hybrid approach.
+
+The evaluation questions, retrieval outputs, answer results, and evaluation summaries are stored in the `evaluation/` directory. A consolidated evaluation report is available at `docs/evaluation_report.md`.
+
+## 7. Project Structure
+
+The repository is organized into the following directories:
+
+- `data/raw/`: Location for the original dataset.
+- `data/processed/`: Stores the cleaned and selected news subset.
+- `evaluation/`: Contains evaluation questions, retrieved evidence, generated answers, and evaluation results.
+- `notebooks/`: Contains the three notebooks covering data preparation, RAG implementation, and system evaluation.
+- `docs/`: Contains project documentation and evaluation reports.
+- `artifacts/`: Stores generated chunks, FAISS indexes, embedding-related models, and configuration files.
+- `archive/`: Contains the original consolidated notebook used during development.
+
+## 8. How to Run the Project
+
+There are two ways to explore and execute this project.
+
+### Option 1: Run the Complete Pipeline
+
+For users who prefer to execute the entire workflow in one place, the consolidated notebook in the `archive/` directory is recommended.
+
+It contains the original end-to-end implementation, including data preparation, embedding generation, FAISS index construction, retrieval, answer generation, and evaluation.
+
+This is the recommended option for a single, sequential execution of the project.
+
+**Note:** Running the complete pipeline from scratch may require additional computational resources, internet access, and LLM API quota. Previously generated artifacts and evaluation results are also available in the repository, so some expensive operations can be skipped when appropriate.
+
+### Option 2: Explore the Separated Notebooks
+
+For a more structured and modular experience, the three notebooks in `notebooks/` are recommended:
+
+1. `01_prepare_data.ipynb` – Dataset preparation and preprocessing.
+2. `02_build_rag_baseline.ipynb` – Chunking, embedding generation, FAISS indexing, retrieval, and answer generation.
+3. `03_evaluate_and_report.ipynb` – Evaluation, result analysis, and reporting.
+
+The notebooks are separated according to the three main stages of the assignment, making the implementation easier to understand, inspect, and reproduce.
+
+## 9. Limitations
+
+Despite demonstrating the main components of a RAG pipeline, this implementation has several limitations:
+
+- The system operates on a subset of the original Persian news dataset.
+- The evaluation is limited to six manually designed questions.
+- Evidence relevance and answer acceptability are assessed through manual judgments.
+- Retrieval quality depends on the embedding models, chunking strategy, and quality of the source documents.
+- Answer generation is evaluated primarily with the hybrid retrieval strategy.
+- The use of a dimensionality-reduced TF-IDF representation may result in some loss of lexical information.
+- The results should be interpreted as an initial experimental evaluation rather than a comprehensive benchmark.
+
+## 10. Potential Future Improvements
+
+Several directions could be explored to improve the system:
+
+- Increasing the number and diversity of evaluation questions.
+- Experimenting with stronger embedding models specifically suited to Persian text.
+- Evaluating alternative chunking strategies and chunk sizes.
+- Exploring more advanced hybrid retrieval and score-fusion techniques.
+- Introducing automated evaluation metrics for retrieval and generated answers.
+- Comparing different LLMs for answer generation.
+- Implementing reranking to improve the relevance of retrieved evidence.
+- Evaluating the system on a larger portion of the original dataset.
+
+---
+
+**Project Summary:** This project demonstrates an end-to-end Persian news RAG pipeline, combining semantic and lexical representations, FAISS-based vector retrieval, hybrid search, and LLM-based answer generation. It also provides a small-scale evaluation framework for comparing retrieval strategies and analyzing their limitations.
